@@ -22,18 +22,19 @@ async function refresh(){
  $('#login').hidden=true;$('main').hidden=false;$('#logout').hidden=false
  $('#today').textContent='VISÃO GERAL  /  '+date(state.today)
  const tabs=document.querySelectorAll('nav button')
- tabs[1].hidden=!!state.manual
- tabs[2].hidden=!state.manual
- if(!tabs[3]){
-   const button=document.createElement('button')
-   button.textContent='Automação'
-   button.onclick=()=>show(3)
-   $('nav').append(button)
- }
- document.querySelectorAll('nav button')[3].hidden=!!state.manual
- if(state.manual&&(tab===1||tab===3)||!state.manual&&tab===2)tab=0
+ const pc=state.bridge,online=pc&&Date.now()-pc.seen<90000
+ tabs[1].hidden=state.manual&&!pc
+ tabs[2].hidden=!state.manual||!!pc?.enabled
+ tabs[3].hidden=!!state.manual
+ tabs[4].hidden=!state.manual
+ if(tabs[tab].hidden)tab=0
+ $('#connection').textContent=pc?(pc.account?'+'+pc.account+' · '+(online?'Conectado':'Sem conexão recente')+' · '+(pc.enabled?'Automação ativa':'Pausado'):'Aguardando o QR Code no computador.'):'Nenhum computador vinculado.'
+ $('#enable').hidden=!pc?.account
+ $('#enable').disabled=!online&&!pc?.enabled
+ $('#enable').textContent=pc?.enabled?'Pausar automação':'Ativar automação'
+ $('#revoke').hidden=!pc
  reminders()
- $('#tag').textContent=state.manual?'WhatsApp manual':state.active?'● Automação ativa':'Automação desligada'
+ $('#tag').textContent=pc?.enabled?(online?'WhatsApp ativo':'Verificar PC'):state.manual?'WhatsApp manual':state.active?'● Automação ativa':'Automação desligada'
  $('#metrics').innerHTML=[['A receber',b=>['paused','open'].includes(b.status)],['Vencido',b=>['paused','open'].includes(b.status)&&b.due<state.today],['Recebido',b=>b.status==='paid']].map(([title,test])=>{
  const arr=state.bills.filter(test)
  return '<div class="card">'+title+'<b>'+money(arr.reduce((n,b)=>n+b.amount,0))+'</b><span>'+arr.length+' fatura'+(arr.length===1?'':'s')+'</span></div>'
@@ -50,6 +51,25 @@ function list(){
  '<div class="row"><div><b>'+esc(b.name)+'</b><span class="sub">+'+esc(b.phone)+(b.blocked?' · Bloqueado':state.manual?' <button class="block" data-block="'+b.phone+'">Parar avisos</button>':'')+'</span></div><div>'+money(b.amount)+'<a class="sub" target="_blank" rel="noreferrer" href="'+esc(b.link)+'">Abrir fatura ↗</a></div><div>'+date(b.due)+'<span class="sub">Vencimento</span></div><div><span class="pill '+(status(b)==='Vencida'?'late':b.status)+'">'+status(b)+'</span><span class="sub">'+esc(b.last||'Sem envio')+'</span></div><select aria-label="Mudar situação" data-id="'+b.id+'">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(k===b.status?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'
  ).join('')||'<p class="empty">'+(state.bills.length?'Nenhuma fatura encontrada.':'Cadastre sua primeira fatura para acompanhar os recebimentos.')+'</p>'
 }
+$('#sync').onclick=()=>run(refresh)
+$('#pair').onsubmit=ev=>{
+ ev.preventDefault()
+ if(state.bridge&&!confirm('Substituir o computador atual e pausar os envios?'))return
+ const code=$('#code').value.trim()
+ $('#code').value=''
+ run(async()=>{await api('pair',{code});await refresh();notice('Confira o QR Code no computador.')})
+}
+$('#enable').onclick=()=>run(async()=>{
+ const {enabled,account}=state.bridge
+ if(!enabled&&!confirm('Enviar lembretes reais pelo número +'+account+' para todas as faturas elegíveis?'))return
+ await api('enable',{on:!enabled,account})
+ await refresh()
+})
+$('#revoke').onclick=()=>run(async()=>{
+ if(!confirm('Revogar o acesso ao painel? Desconecte também o aparelho no WhatsApp.'))return
+ await api('revoke',{});await refresh()
+})
+setInterval(()=>{if(tab===4&&!document.hidden&&!$('main').hidden)run(refresh)},15000)
 function reminders(){
  const pending=state.bills.filter(b=>b.status==='open'&&!b.blocked&&
    [state.today,state.upcoming].includes(b.due)&&!b.last?.startsWith(state.today))

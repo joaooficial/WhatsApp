@@ -5,3 +5,4 @@
 .reminder{padding:18px 0;border-top:1px solid #ddd;overflow-wrap:anywhere}
 .reminder a{display:inline-block;padding:11px 14px;border-radius:10px;text-decoration:none;font-size:14px;font-weight:600;margin:0 10px 10px 0}
 .block{padding:2px 5px;font-size:11px;color:#90401e}
+nav{flex-wrap:wrap}#connection{font-weight:600}li{margin-bottom:10px}

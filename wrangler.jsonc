@@ -1,0 +1,9 @@
+{
+  "name": "whatsapp",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "whatsapp-faturas" }],
+  "triggers": { "crons": ["*/5 12-20 * * *"] },
+  "vars": { "GRAPH_VERSION": "v25.0", "TEMPLATE": "lembrete_fatura" }
+}

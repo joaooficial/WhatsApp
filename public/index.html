@@ -1,0 +1,27 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fatura • Painel de recebimentos</title>
+<link rel="stylesheet" href="/style.css">
+<body>
+<header><div class="wrap"><strong><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="10" fill="#9ef0bb"/><path d="M7 10h18v12H13l-5 4V10M12 15l3 3 6-6" stroke="#123d33" fill="none" stroke-width="2"/></svg> Fatura</strong><span id="tag">Área restrita</span><button id="logout" hidden>Sair</button></div></header>
+<form class="card login" id="login" hidden><small>ÁREA ADMINISTRATIVA</small><h1>Acessar painel</h1><p>Gerencie faturas e lembretes pelo WhatsApp.</p>
+<label>Senha de acesso<input type="password" name="password" autocomplete="current-password" required></label><button class="primary">Entrar no painel →</button></form>
+<main class="wrap" hidden>
+<div class="line"><div><small id="today"></small><h1>Recebimentos</h1></div><button class="primary" id="new">＋ Nova fatura</button></div>
+<section id="metrics"></section>
+<nav><button>Faturas</button><button>Mensagens</button><button>Automação</button></nav>
+<article class="card"><div class="line"><input type="search" id="search" placeholder="Buscar nome ou telefone" aria-label="Buscar cliente"><select id="filter" aria-label="Filtrar situação"><option value="">Todas as situações</option><option>Em aberto</option><option>Vence hoje</option><option>Vencida</option><option>Pausada</option><option>Paga</option><option>Cancelada</option></select></div>
+<div id="list"></div></article>
+<article class="card" hidden><div class="line"><h2>Caixa de entrada</h2><button id="refresh">Atualizar</button></div><p>Últimas 100 mensagens, com prioridade para as pendentes. Responda pelo seu canal de atendimento.</p><div id="messages"></div></article>
+<article class="card" hidden><h2>WhatsApp Business</h2><p id="config"></p><button id="toggle"></button><hr>
+<h2>Agenda de lembretes</h2><p>Dois dias antes e no vencimento, das 9h às 17h55 (Brasília). A fila é verificada a cada 5 minutos. Apenas faturas em aberto de contatos autorizados entram na fila.</p>
+<h2>Respostas automáticas</h2><p><b>FATURA</b> envia o próximo link. <b>JÁ PAGUEI</b> e <b>ATENDENTE</b> pausam as faturas abertas do contato para conferência. <b>SAIR</b> bloqueia novos lembretes mesmo com a automação desligada, se o webhook estiver conectado.</p>
+<p>Confira as mensagens e os pagamentos antes de reativar. As baixas são manuais.</p></article>
+</main>
+<dialog><form id="bill"><div class="line"><h2>Nova fatura</h2><button type="button" id="close" aria-label="Fechar">✕</button></div>
+<label>Nome do cliente<input name="name" maxlength="80" required></label><label>WhatsApp com DDD<input type="tel" name="phone" placeholder="(11) 99999-9999" required></label>
+<div class="line"><label>Valor (R$)<input name="amount" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" placeholder="0,00" required></label><label>Vencimento<input type="date" name="due" required></label></div>
+<label>Link de pagamento<input name="link" type="url" placeholder="https://" maxlength="500" required></label>
+<label class="check"><input name="consent" type="checkbox" required>O cliente autorizou lembretes desta compra pelo WhatsApp.</label>
+<p role="alert"></p><button class="primary">Salvar fatura</button></form></dialog>
+<div id="notice" role="alert" hidden></div>
+<script src="/app.js"></script></body></html>

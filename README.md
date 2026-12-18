@@ -4,6 +4,10 @@ Painel de faturas próprias, em português, para Cloudflare Workers, D1 e WhatsA
 
 [Publicar na Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/joaooficial/WhatsApp)
 
+## Modo gratuito (padrão)
+
+Só a senha administrativa é necessária. Em Lembretes, abra a conversa, envie no WhatsApp e registre manualmente. A lista usa a data de Brasília. Confira as respostas pelo celular e use Parar avisos na linha do cliente para atender pedidos de saída. A API e os disparos ficam bloqueados mesmo se houver credenciais. Para optar pela integração tarifada descrita abaixo, defina ALLOW_PAID_API como yes na configuração do Worker. O banco configurado pertence à implantação original. Para outra conta, remova database_id antes de implantar.
+
 ## Publicação
 
 1. Na Cloudflare, conecte o repositório ao Workers Builds, branch main, Worker whatsapp. Deixe o build vazio e publique com `npx wrangler@4 deploy`. O Wrangler provisiona o D1 whatsapp-faturas com o binding DB. Se já existir, confira o vínculo com o banco correto antes de usar. As tabelas são criadas no primeiro acesso autenticado.

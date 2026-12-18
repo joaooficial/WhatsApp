@@ -22,6 +22,16 @@ if(import.meta.main){
  global.fetch=async(url,opts)=>{sends.push(JSON.parse(opts.body));return Response.json({messages:[{id:String(sends.length)}]})}
  const cron=(d=18)=>remind(env,new Date('2026-12-'+d+'T15:00:00Z'))
  await cron();assert.equal(sends.length,0)
+ assert.equal((await api('toggle',{active:true})).status,400)
+ const today=(await (await api('dashboard')).json()).today
+ await api('bill',{...bill,phone:'21988888888',due:today})
+ const marker={id:2,day:today}
+ assert.equal((await api('manual',marker)).status,200)
+ assert.equal((await api('manual',marker)).status,400)
+ await api('block',{phone:'5521988888888'})
+ assert.equal(db.prepare('SELECT blocked FROM clients WHERE phone=?').get('5521988888888').blocked,1)
+ db.exec('DELETE FROM sends; DELETE FROM bills WHERE id=2')
+ env.ALLOW_PAID_API='yes'
  await api('toggle',{active:true})
  await Promise.all([cron(),cron()]);assert.equal(sends.length,1)
  assert.equal(sends[0].template.components[0].parameters[1].text,'123,45')

@@ -12,7 +12,7 @@ function same(a,b){
   return diff===0
 }
 const day=(date,offset=0)=>new Date(+date-10800000+offset*86400000).toISOString().slice(0,10)
-const ready=e=>!!(e.WA_TOKEN&&e.PHONE_ID&&e.APP_SECRET&&e.VERIFY_TOKEN&&e.TEMPLATE&&e.GRAPH_VERSION)
+const ready=e=>e.ALLOW_PAID_API==="yes"&&!!(e.WA_TOKEN&&e.PHONE_ID&&e.APP_SECRET&&e.VERIFY_TOKEN&&e.TEMPLATE&&e.GRAPH_VERSION)
 const sql=(e,q,...params)=>e.DB.prepare(q).bind(...params)
 const rows=async(...args)=>(await sql(...args).all()).results
 let schema
@@ -119,12 +119,22 @@ async function handle(req,e){
   if(!(Number(exp)>Date.now())||!same(sig,await mac(e.ADMIN_PASSWORD,'session'+exp)))fail('Entre novamente',401)
   await init(e)
   if(path==='/api/dashboard'){
-    return json({today:day(new Date()),ready:ready(e),active:await active(e),
+    return json({today:day(new Date()),upcoming:day(new Date(),2),manual:e.ALLOW_PAID_API!=="yes",ready:ready(e),active:await active(e),
       bills:await rows(e,`SELECT b.*,name,blocked,(SELECT day||' · '||state FROM sends WHERE bill=b.id ORDER BY day DESC LIMIT 1) AS last FROM bills b JOIN clients USING(phone) ORDER BY due,id`),
       inbox:await rows(e,'SELECT i.*,name FROM inbox i JOIN clients USING(phone) ORDER BY done,stamp DESC LIMIT 100')})
   }
   if(!post)fail('Método inválido',405)
-  if(path==='/api/bill'){
+  if(path==='/api/manual'){
+    const now=new Date()
+    if(data.day!==day(now))fail('Atualize a lista de hoje.')
+    const marked=await sql(e,`INSERT OR IGNORE INTO sends(bill,day,state)
+      SELECT id,?,'Envio manual' FROM bills JOIN clients USING(phone)
+      WHERE id=? AND status='open' AND blocked=0 AND consent IS NOT NULL AND due IN (?,?)`,
+      data.day,data.id,data.day,day(now,2)).run()
+    if(!marked.meta.changes)fail('Lembrete já registrado ou indisponível.')
+  }else if(path==='/api/block'){
+    await sql(e,'UPDATE clients SET blocked=1,consent=NULL WHERE phone=?',data.phone).run()
+  }else if(path==='/api/bill'){
     const name=String(data.name||'').trim(),due=String(data.due),amount=data.amount
     let phone=String(data.phone||'').replace(/\D/g,'')
     if(phone.length<=11)phone='55'+phone

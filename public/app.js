@@ -21,7 +21,19 @@ async function refresh(){
  state=await api('dashboard')
  $('#login').hidden=true;$('main').hidden=false;$('#logout').hidden=false
  $('#today').textContent='VISÃO GERAL  /  '+date(state.today)
- $('#tag').textContent=state.active?'● Automação ativa':'Automação desligada'
+ const tabs=document.querySelectorAll('nav button')
+ tabs[1].hidden=!!state.manual
+ tabs[2].hidden=!state.manual
+ if(!tabs[3]){
+   const button=document.createElement('button')
+   button.textContent='Automação'
+   button.onclick=()=>show(3)
+   $('nav').append(button)
+ }
+ document.querySelectorAll('nav button')[3].hidden=!!state.manual
+ if(state.manual&&(tab===1||tab===3)||!state.manual&&tab===2)tab=0
+ reminders()
+ $('#tag').textContent=state.manual?'WhatsApp manual':state.active?'● Automação ativa':'Automação desligada'
  $('#metrics').innerHTML=[['A receber',b=>['paused','open'].includes(b.status)],['Vencido',b=>['paused','open'].includes(b.status)&&b.due<state.today],['Recebido',b=>b.status==='paid']].map(([title,test])=>{
  const arr=state.bills.filter(test)
  return '<div class="card">'+title+'<b>'+money(arr.reduce((n,b)=>n+b.amount,0))+'</b><span>'+arr.length+' fatura'+(arr.length===1?'':'s')+'</span></div>'
@@ -35,9 +47,40 @@ async function refresh(){
 function list(){
  const q=$('#search').value.toLowerCase(),filter=$('#filter').value
  $('#list').innerHTML=state.bills.filter(b=>(b.name+' '+b.phone).toLowerCase().includes(q)&&(!filter||status(b)===filter)).map(b=>
- '<div class="row"><div><b>'+esc(b.name)+'</b><span class="sub">+'+esc(b.phone)+(b.blocked?' · Bloqueado':'')+'</span></div><div>'+money(b.amount)+'<a class="sub" target="_blank" rel="noreferrer" href="'+esc(b.link)+'">Abrir fatura ↗</a></div><div>'+date(b.due)+'<span class="sub">Vencimento</span></div><div><span class="pill '+(status(b)==='Vencida'?'late':b.status)+'">'+status(b)+'</span><span class="sub">'+esc(b.last||'Sem envio')+'</span></div><select aria-label="Mudar situação" data-id="'+b.id+'">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(k===b.status?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'
+ '<div class="row"><div><b>'+esc(b.name)+'</b><span class="sub">+'+esc(b.phone)+(b.blocked?' · Bloqueado':state.manual?' <button class="block" data-block="'+b.phone+'">Parar avisos</button>':'')+'</span></div><div>'+money(b.amount)+'<a class="sub" target="_blank" rel="noreferrer" href="'+esc(b.link)+'">Abrir fatura ↗</a></div><div>'+date(b.due)+'<span class="sub">Vencimento</span></div><div><span class="pill '+(status(b)==='Vencida'?'late':b.status)+'">'+status(b)+'</span><span class="sub">'+esc(b.last||'Sem envio')+'</span></div><select aria-label="Mudar situação" data-id="'+b.id+'">'+Object.entries(labels).map(([k,v])=>'<option value="'+k+'" '+(k===b.status?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'
  ).join('')||'<p class="empty">'+(state.bills.length?'Nenhuma fatura encontrada.':'Cadastre sua primeira fatura para acompanhar os recebimentos.')+'</p>'
 }
+function reminders(){
+ const pending=state.bills.filter(b=>b.status==='open'&&!b.blocked&&
+   [state.today,state.upcoming].includes(b.due)&&!b.last?.startsWith(state.today))
+ document.querySelectorAll('nav button')[2].textContent='Lembretes ('+pending.length+')'
+ const queue=$('#queue')
+ queue.replaceChildren()
+ if(!pending.length)queue.textContent='Tudo em dia. Nenhum lembrete pendente para hoje.'
+ for(const b of pending){
+   const item=document.createElement('div')
+   item.className='reminder'
+   const title=document.createElement('b')
+   title.textContent=b.name+' · +'+b.phone
+   const message=document.createElement('p')
+   message.textContent='Olá, '+b.name+'! Passando para lembrar que sua fatura de '+money(b.amount)+' vence em '+date(b.due)+'. Link de pagamento: '+b.link+' Se já pagou, desconsidere. Para parar os lembretes, responda SAIR.'
+   const link=document.createElement('a')
+   link.className='primary'
+   link.textContent='Abrir WhatsApp ↗'
+   link.href='https://wa.me/'+b.phone+'?text='+encodeURIComponent(message.textContent)
+   link.target='_blank';link.rel='noopener noreferrer'
+   const sent=document.createElement('button')
+   sent.textContent='Marcar como enviado'
+   sent.onclick=()=>run(async()=>{
+     if(!confirm('Você já enviou o lembrete pelo WhatsApp?'))return
+     await api('manual',{id:b.id,day:state.today})
+     await refresh()
+   })
+   item.append(title,message,link,sent)
+   queue.append(item)
+ }
+}
+$('#reload').onclick=()=>run(refresh)
 function show(i){
  tab=i
  document.querySelectorAll('article').forEach((a,j)=>a.hidden=i!==j)
@@ -55,9 +98,14 @@ $('#bill').onsubmit=ev=>{ev.preventDefault();run(async()=>{
  await api('bill',{...d,amount:Math.round(Number(d.amount.replace(',','.'))*100),consent:d.consent==='on'})
  $('dialog').close();$('#bill').reset();$('#search').value=$('#filter').value='';tab=0;await refresh();notice('Fatura cadastrada')
 })}
+$('#list').onclick=({target:t})=>run(async()=>{
+ if(!t.dataset.block||!confirm('Bloquear permanentemente os lembretes para +'+t.dataset.block+'?'))return
+ await api('block',{phone:t.dataset.block});await refresh()
+})
 $('#list').onchange=({target:t})=>run(async()=>{
  try{if(confirm('Alterar a fatura para “'+labels[t.value]+'”?'))await api('status',{id:Number(t.dataset.id),status:t.value})}finally{list();await refresh()}
 })
 $('#messages').onclick=({target:t})=>{if(t.dataset.index)run(async()=>{await api('done',{mid:state.inbox[t.dataset.index].mid});await refresh()})}
 $('#toggle').onclick=()=>run(async()=>{if(state.active||confirm('Ativar mensagens reais para os clientes autorizados?')){await api('toggle',{active:!state.active});await refresh()}})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state&&tab===2&&!$('dialog').open)run(refresh)})
 run(async()=>{try{await refresh()}catch(e){if(e.message!=='Entre novamente')throw e}})
